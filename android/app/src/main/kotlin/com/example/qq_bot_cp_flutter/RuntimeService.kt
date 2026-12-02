@@ -6,10 +6,12 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.Network
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 
 class RuntimeService : Service() {
     companion object {
@@ -30,6 +32,8 @@ class RuntimeService : Service() {
 
     private var coordinator: RuntimeCoordinator? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private var started = false
     private val watchdog = Handler(Looper.getMainLooper())
 
@@ -55,8 +59,57 @@ class RuntimeService : Service() {
         coordinator = RuntimeCoordinator(this) { RuntimeProcessController(this) }
         val notifier = RuntimeNotifier(this)
         startAsForeground(notifier.build("正在启动 Runtime"))
+        acquireKeepAliveLocks()
         registerNetworkCallback()
         watchdog.postDelayed(watchdogTask, GATEWAY_WATCHDOG_INTERVAL_MS)
+    }
+
+    /**
+     * 持有 PARTIAL_WAKE_LOCK 与 WifiLock：
+     * 仅加入电池优化白名单不会阻止 Android 在熄屏后挂起 CPU；一旦 CPU 休眠，
+     * Linux CLOCK_MONOTONIC 停止推进，内置 Node/libuv 的 setInterval 心跳和
+     * WebSocket PING 全部停摆，60 秒后即被 QQ 网关无关闭帧踢断（code 1006）。
+     */
+    private fun acquireKeepAliveLocks() {
+        try {
+            if (wakeLock?.isHeld != true) {
+                val pm = getSystemService(PowerManager::class.java)
+                wakeLock = pm?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "$packageName:runtime")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        } catch (_: Exception) {
+        }
+        try {
+            if (wifiLock?.isHeld != true) {
+                val wm = applicationContext.getSystemService(WifiManager::class.java)
+                val mode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wm?.createWifiLock(mode, "$packageName:runtime-wifi")?.apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun releaseKeepAliveLocks() {
+        try {
+            if (wakeLock?.isHeld == true) wakeLock?.release()
+        } catch (_: Exception) {
+        }
+        wakeLock = null
+        try {
+            if (wifiLock?.isHeld == true) wifiLock?.release()
+        } catch (_: Exception) {
+        }
+        wifiLock = null
     }
 
     /**
@@ -118,6 +171,7 @@ class RuntimeService : Service() {
             "系统判定前台服务超时，Runtime 已停止",
             errorCode = "foreground_timeout",
         )
+        releaseKeepAliveLocks()
         stopForeground(STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -129,7 +183,10 @@ class RuntimeService : Service() {
         val restart = intent?.action == ACTION_RESTART
         val firstCommand = !started
         started = true
-        if (restart || firstCommand) coordinator?.start(source)
+        if (restart || firstCommand) {
+            acquireKeepAliveLocks()
+            coordinator?.start(source)
+        }
         return START_STICKY
     }
 
@@ -146,6 +203,7 @@ class RuntimeService : Service() {
         coordinator?.shutdown()
         coordinator = null
         RuntimeLogTailer.stopShared()
+        releaseKeepAliveLocks()
         stopForeground(STOP_FOREGROUND_REMOVE)
         RuntimeLogRecorder(this).record(RuntimeLogRecorder.Status.STOPPED, "process.stop", "Runtime Service 已停止", 0)
         super.onDestroy()

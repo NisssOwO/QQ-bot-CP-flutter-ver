@@ -11,6 +11,13 @@
     -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_REMOTE_MESSAGING" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!--
+      熄屏后即使应用在电池优化白名单内，Android 仍会挂起 CPU；CPU 挂起会冻结
+      Linux CLOCK_MONOTONIC，导致内置 Node.js 的 setInterval 心跳与 PING 停摆，
+      60 秒后被 QQ 网关强制断开（code 1006）。RuntimeService 运行期间需持
+      PARTIAL_WAKE_LOCK 与 WifiLock 保持事件循环计时器与链路活跃。
+    -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <application
         android:label="QQ-bot-CP"

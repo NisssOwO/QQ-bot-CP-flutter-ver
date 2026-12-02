@@ -159,6 +159,12 @@ class RuntimeCoordinator(
 
     fun onNetworkAvailable() {
         val reconnect = synchronized(this) {
+            // 网络刚刚恢复时环境已变化：若此前因断网导致连续自愈失败并触发 giveup，
+            // 清零计数给看门狗新一轮机会（保留 lastSelfHealAt 防止网络抖动时高频重启）。
+            if (giveUpReported) {
+                selfHealCount = 0
+                giveUpReported = false
+            }
             active && lastPhase == "network.lost" && controller?.isAlive() != true
         }
         if (reconnect) scheduleReconnect(immediate = true)
