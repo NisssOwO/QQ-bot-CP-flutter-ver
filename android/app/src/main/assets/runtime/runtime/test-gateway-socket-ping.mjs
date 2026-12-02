@@ -70,6 +70,21 @@ check(
   JSON.stringify(disconnects.at(-1)),
 );
 
+// 服务端是按「多久没收到 op 1 心跳」掐会话的，所以断开事件必须能回答
+// 「心跳到底发没发」。这里直接摆放诊断字段，确认它们被带到事件里。
+conn.lastHeartbeatAt = Date.now() - 320;
+conn.heartbeatUsedMs = 18_000;
+conn.heartbeatAdvertisedMs = 30_000;
+conn.handleGatewayReconnect('heartbeat diagnostic test');
+const hb = disconnects.at(-1);
+check(
+  '断开事件带心跳诊断',
+  hb?.heartbeatIntervalMs === 18_000 &&
+    hb?.heartbeatAdvertisedMs === 30_000 &&
+    hb?.heartbeatAgeMs >= 300,
+  JSON.stringify(hb),
+);
+
 const failed = results.filter((item) => !item.ok);
 console.log(failed.length === 0 ? 'ALL PASS' : `${failed.length} FAILED`);
 process.exit(failed.length === 0 ? 0 : 1);

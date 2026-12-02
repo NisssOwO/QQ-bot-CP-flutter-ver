@@ -13,6 +13,10 @@ class GatewayEventEntry {
     this.reason,
     this.uptimeMs,
     this.sinceLastReadyMs,
+    this.socketPongs,
+    this.heartbeatAgeMs,
+    this.heartbeatIntervalMs,
+    this.heartbeatAdvertisedMs,
     this.attempt,
     this.message,
     this.raw = const {},
@@ -44,6 +48,21 @@ class GatewayEventEntry {
 
   /// 距离上一次 READY 隔了多久。
   final int? sinceLastReadyMs;
+
+  /// 本次连接收到的传输层 PONG 数量。为 0 说明保活帧被链路吞了或对端不回。
+  final int? socketPongs;
+
+  /// 距离最后一次应用层心跳（op 1）隔了多久。
+  ///
+  /// 服务端是按「多久没收到心跳」掐会话的：这个值接近 [uptimeMs] 说明心跳压根
+  /// 没发出去，接近 [heartbeatIntervalMs] 说明发了但服务端不认。
+  final int? heartbeatAgeMs;
+
+  /// 实际使用的心跳周期。
+  final int? heartbeatIntervalMs;
+
+  /// 服务端 HELLO 下发的原始心跳周期。
+  final int? heartbeatAdvertisedMs;
 
   /// 这是第几次重连尝试。
   final int? attempt;
@@ -89,6 +108,10 @@ class GatewayEventEntry {
       reason: asText(raw['reason']),
       uptimeMs: asInt(raw['uptimeMs']),
       sinceLastReadyMs: asInt(raw['sinceLastReadyMs']),
+      socketPongs: asInt(raw['socketPongs']),
+      heartbeatAgeMs: asInt(raw['heartbeatAgeMs']),
+      heartbeatIntervalMs: asInt(raw['heartbeatIntervalMs']),
+      heartbeatAdvertisedMs: asInt(raw['heartbeatAdvertisedMs']),
       attempt: asInt(raw['attempt']),
       message: asText(raw['message']) ?? asText(raw['detail']),
       raw: raw.map((key, value) => MapEntry('$key', value)),

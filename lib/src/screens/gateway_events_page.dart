@@ -282,8 +282,26 @@ class _GatewayEventsPageState extends State<GatewayEventsPage> {
     if (entry.attempt != null && entry.attempt! > 0) parts.add('第 ${entry.attempt} 次重连');
     if (entry.uptimeMs != null) parts.add('连接存活 ${_formatDuration(entry.uptimeMs)}');
     if (entry.sinceLastReadyMs != null) parts.add('距上次 READY ${_formatDuration(entry.sinceLastReadyMs)}');
+    // 心跳证据：服务端按「多久没收到 op 1」掐会话，所以这两个数字决定往哪修。
+    final heartbeat = _heartbeatHint(entry);
+    if (heartbeat != null) parts.add(heartbeat);
+    if (entry.socketPongs != null) parts.add('PONG ${entry.socketPongs}');
     if (entry.event == 'unparsed' && entry.reason != null) parts.add(entry.reason!);
     return parts.join(' · ');
+  }
+
+  /// 把心跳诊断翻译成一句能直接指向结论的话。
+  String? _heartbeatHint(GatewayEventEntry entry) {
+    final advertised = entry.heartbeatAdvertisedMs;
+    final interval = entry.heartbeatIntervalMs;
+    final age = entry.heartbeatAgeMs;
+    if (advertised == null && interval == null && age == null) return null;
+    final window = StringBuffer('心跳');
+    if (advertised != null) window.write(' HELLO ${_formatDuration(advertised)}');
+    if (interval != null) window.write(' / 实际 ${_formatDuration(interval)}');
+    if (age == null) return window.toString();
+    window.write(' / 距上次 ${_formatDuration(age)}');
+    return window.toString();
   }
 
   /// 把 SDK 的本地判定 key 翻成人话，避免只看到 `ready_timeout` 还要查代码。
