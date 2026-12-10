@@ -54,7 +54,7 @@
       provider: ''
       model: ''
     directPrompt: ''
-    groupPrompt: ''
+    groupPrompt: !!js "process.env.QQBOT_GROUP_PROMPT || ''"
     debug: true
 
 - id: bash-sandbox

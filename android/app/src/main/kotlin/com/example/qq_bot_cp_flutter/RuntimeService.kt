@@ -28,6 +28,13 @@ class RuntimeService : Service() {
         const val NETWORK_PROBE_DELAY_MS = 20_000L
         /** Guards every persisted stage so state, log, widget and notification agree. */
         val STAGE_LOCK = Any()
+        /** 群聊被 @ 时的默认补充提示词，避免模型默认写成多段科普/议论文。 */
+        const val DEFAULT_GROUP_PROMPT =
+            "你正在 QQ 群里和大家聊天，对方刚 @ 了你。\n" +
+            "1. 默认简短口语化回复：日常闲聊、吐槽、接梗只回 1～3 句话（约 20～80 字），不要分段写小作文；只有对方明确要你查资料、给攻略、列清单或详细解释时才展开。\n" +
+            "2. 像群友不像客服：禁止 Markdown 标题、编号列表、加粗小标题，不要写「所以——」「这么一想」「那种心情我能明白」这类议论文总结或强行升华。\n" +
+            "3. 不懂就直说不懂：遇到不了解的游戏、梗或话题，顺着角色性格坦白不懂或随口接话即可，不要为了显得懂去查百科补课。\n" +
+            "4. 不要一次把角色设定、经历或队友全背出来，自然贴合当前话题即可。"
     }
 
     private var coordinator: RuntimeCoordinator? = null
@@ -233,6 +240,11 @@ class RuntimeService : Service() {
                 protocol == "anthropic-messages" -> "anthropic-messages"
                 else -> "openai-completions"
             }
+            val groupPrompt = if (config.contains("groupPrompt")) {
+                config.getString("groupPrompt", "").orEmpty()
+            } else {
+                DEFAULT_GROUP_PROMPT
+            }
             return mapOf(
                 "QQBOT_APPID" to credentials.read("qqbotAppId"),
                 "QQBOT_SECRET" to credentials.read("qqbotSecret"),
@@ -250,6 +262,7 @@ class RuntimeService : Service() {
                 "DEEPSEEK_WEB_SEARCH" to
                     if (config.getBoolean("webSearch", true) && baseUrl.contains("deepseek.com", ignoreCase = true)) "1" else "0",
                 "LLM_PRESET" to defaultRole,
+                "QQBOT_GROUP_PROMPT" to groupPrompt,
                 // Node 子进程默认按 UTC 计时；主动回复的安静时段和每日计数需要设备时区。
                 "TZ" to java.util.TimeZone.getDefault().id,
             )

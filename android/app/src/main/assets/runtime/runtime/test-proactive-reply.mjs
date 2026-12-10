@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 const dir = await mkdtemp(join(tmpdir(), 'proactive-'));
 process.env.SHINY_APP_FILES_DIR = dir;
 await mkdir(join(dir, '.dsh-qqbot'), { recursive: true });
+await writeFile(join(dir, '.dsh-qqbot', 'quiet-hours.json'), JSON.stringify({ schemaVersion: 1, enabled: false }));
 const { proactiveReply } = await import('../node_modules/@tencent-connect/dsh-qqbot/dist/middleware/proactive-reply.js');
 
 const sent = [];

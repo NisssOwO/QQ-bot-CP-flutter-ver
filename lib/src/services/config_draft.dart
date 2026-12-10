@@ -15,6 +15,7 @@ class LlmConfigDraft {
     this.model = '',
     this.baseUrl = '',
     this.thinkingLevel = '',
+    this.groupPrompt = '',
     this.appId = '',
     this.apiKey = '',
     this.secret = '',
@@ -24,6 +25,7 @@ class LlmConfigDraft {
   final String model;
   final String baseUrl;
   final String thinkingLevel;
+  final String groupPrompt;
   final String appId;
   final String apiKey;
   final String secret;
@@ -33,6 +35,7 @@ class LlmConfigDraft {
     String? model,
     String? baseUrl,
     String? thinkingLevel,
+    String? groupPrompt,
     String? appId,
     String? apiKey,
     String? secret,
@@ -41,6 +44,7 @@ class LlmConfigDraft {
         model: model ?? this.model,
         baseUrl: baseUrl ?? this.baseUrl,
         thinkingLevel: thinkingLevel ?? this.thinkingLevel,
+        groupPrompt: groupPrompt ?? this.groupPrompt,
         appId: appId ?? this.appId,
         apiKey: apiKey ?? this.apiKey,
         secret: secret ?? this.secret,
@@ -53,12 +57,13 @@ class LlmConfigDraft {
       other.model == model &&
       other.baseUrl == baseUrl &&
       other.thinkingLevel == thinkingLevel &&
+      other.groupPrompt == groupPrompt &&
       other.appId == appId &&
       other.apiKey == apiKey &&
       other.secret == secret;
 
   @override
-  int get hashCode => Object.hash(protocol, model, baseUrl, thinkingLevel, appId, apiKey, secret);
+  int get hashCode => Object.hash(protocol, model, baseUrl, thinkingLevel, groupPrompt, appId, apiKey, secret);
 }
 
 /// 草稿是否和已保存内容不同。
@@ -76,6 +81,7 @@ bool hasUnsavedConfigChanges({
       current.model.trim() != saved.model.trim() ||
       current.baseUrl.trim() != saved.baseUrl.trim() ||
       current.thinkingLevel != saved.thinkingLevel ||
+      current.groupPrompt.trim() != saved.groupPrompt.trim() ||
       current.appId.trim() != saved.appId.trim() ||
       credentialChanged(current.apiKey, saved.apiKey) ||
       credentialChanged(current.secret, saved.secret);

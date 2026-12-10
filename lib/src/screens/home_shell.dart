@@ -1125,6 +1125,7 @@ class _InterfacePageState extends State<_InterfacePage> {
   final appId = TextEditingController();
   final secret = TextEditingController();
   final apiKey = TextEditingController();
+  final groupPrompt = TextEditingController();
   bool loading = true;
   bool saving = false;
   List<AiConfigHistory> history = const [];
@@ -1146,18 +1147,19 @@ class _InterfacePageState extends State<_InterfacePage> {
   String savedModel = '';
   String savedBaseUrl = '';
   String savedThinkingLevel = 'medium';
+  String savedGroupPrompt = '';
   String savedAppId = '';
   static const _savedMask = '••••••••';
 
   @override
   void initState() { super.initState(); _load(); }
   @override
-  void dispose() { for (final c in [protocol, model, baseUrl, appId, secret, apiKey]) { c.dispose(); } super.dispose(); }
+  void dispose() { for (final c in [protocol, model, baseUrl, appId, secret, apiKey, groupPrompt]) { c.dispose(); } super.dispose(); }
   Future<void> _load() async {
     try {
       final c = await widget.bridge.config();
-      protocol.text = c.protocol; model.text = c.model; baseUrl.text = c.baseUrl; appId.text = c.appId; thinkingLevel = c.thinkingLevel;
-      savedProtocol = c.protocol; savedModel = c.model; savedBaseUrl = c.baseUrl; savedAppId = c.appId; savedThinkingLevel = c.thinkingLevel;
+      protocol.text = c.protocol; model.text = c.model; baseUrl.text = c.baseUrl; appId.text = c.appId; thinkingLevel = c.thinkingLevel; groupPrompt.text = c.groupPrompt;
+      savedProtocol = c.protocol; savedModel = c.model; savedBaseUrl = c.baseUrl; savedAppId = c.appId; savedThinkingLevel = c.thinkingLevel; savedGroupPrompt = c.groupPrompt;
       qqConfigured = c.qqConfigured; llmConfigured = c.llmConfigured;
       secret.text = qqConfigured ? _savedMask : ''; apiKey.text = llmConfigured ? _savedMask : '';
       history = await widget.bridge.configHistory();
@@ -1181,13 +1183,13 @@ class _InterfacePageState extends State<_InterfacePage> {
     try {
       final enteredSecret = _credentialValue(secret);
       final enteredApiKey = _credentialValue(apiKey);
-      await widget.bridge.saveConfig(protocol: _effectiveProtocol, model: model.text.trim(), baseUrl: baseUrl.text.trim(), thinkingLevel: _effectiveThinkingLevel, appId: appId.text.trim(), secret: enteredSecret, apiKey: enteredApiKey);
+      await widget.bridge.saveConfig(protocol: _effectiveProtocol, model: model.text.trim(), baseUrl: baseUrl.text.trim(), thinkingLevel: _effectiveThinkingLevel, groupPrompt: groupPrompt.text.trim(), appId: appId.text.trim(), secret: enteredSecret, apiKey: enteredApiKey);
       final nextHistory = await widget.bridge.configHistory();
       if (secret.text.isNotEmpty) secret.text = _savedMask;
       if (apiKey.text.isNotEmpty) apiKey.text = _savedMask;
       qqConfigured = qqConfigured || enteredSecret.isNotEmpty;
       llmConfigured = llmConfigured || enteredApiKey.isNotEmpty;
-      savedProtocol = _effectiveProtocol; savedModel = model.text.trim(); savedBaseUrl = baseUrl.text.trim(); savedAppId = appId.text.trim(); savedThinkingLevel = _effectiveThinkingLevel;
+      savedProtocol = _effectiveProtocol; savedModel = model.text.trim(); savedBaseUrl = baseUrl.text.trim(); savedAppId = appId.text.trim(); savedThinkingLevel = _effectiveThinkingLevel; savedGroupPrompt = groupPrompt.text.trim();
       if (mounted) setState(() { history = nextHistory; selectedHistory = nextHistory.isEmpty ? null : 0; });
       widget.onSaved?.call();
       if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('配置已保存到 Android Keystore')));
@@ -1311,6 +1313,34 @@ class _InterfacePageState extends State<_InterfacePage> {
       ),
       const SizedBox(height: 12),
       AppCard(
+        title: '群聊补充提示词（被 @ 回复风格）',
+        trailing: TextButton(
+          onPressed: () => setState(() => groupPrompt.text = defaultGroupPrompt),
+          child: const Text('恢复默认'),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '仅在群聊被 @ 时附加在角色卡后，用来控制字数和口语感；留空保存表示不附加。保存后重启 Runtime 生效。',
+              style: TextStyle(fontSize: 12.5, color: tokens.mutedText),
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: groupPrompt,
+              minLines: 4,
+              maxLines: 8,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                hintText: '留空表示不附加群聊补充提示词',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      const SizedBox(height: 12),
+      AppCard(
         title: 'QQ 官方机器人',
         child: Column(children: [
           _field(appId, 'QQ 官方机器人 AppID', '留空表示未配置', onChanged: (_) => setState(() {})),
@@ -1344,8 +1374,8 @@ class _InterfacePageState extends State<_InterfacePage> {
 
   bool get _connectionReady => endpointValidated && testedConnection == _connectionFingerprint && requestTest?.ok == true;
   bool get _hasUnsavedChanges => hasUnsavedConfigChanges(
-        current: LlmConfigDraft(protocol: _effectiveProtocol, model: model.text, baseUrl: baseUrl.text, thinkingLevel: _effectiveThinkingLevel, appId: appId.text, apiKey: apiKey.text, secret: secret.text),
-        saved: LlmConfigDraft(protocol: savedProtocol, model: savedModel, baseUrl: savedBaseUrl, thinkingLevel: savedThinkingLevel, appId: savedAppId),
+        current: LlmConfigDraft(protocol: _effectiveProtocol, model: model.text, baseUrl: baseUrl.text, thinkingLevel: _effectiveThinkingLevel, groupPrompt: groupPrompt.text, appId: appId.text, apiKey: apiKey.text, secret: secret.text),
+        saved: LlmConfigDraft(protocol: savedProtocol, model: savedModel, baseUrl: savedBaseUrl, thinkingLevel: savedThinkingLevel, groupPrompt: savedGroupPrompt, appId: savedAppId),
       );
 
   Future<void> _clearHistory() async {

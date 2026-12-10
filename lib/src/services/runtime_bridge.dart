@@ -157,16 +157,19 @@ class RuntimeBridge {
       model: '${raw['model'] ?? ''}',
       baseUrl: '${raw['baseUrl'] ?? ''}',
       thinkingLevel: '${raw['thinkingLevel'] ?? 'medium'}',
+      groupPrompt: raw.containsKey('groupPrompt') ? '${raw['groupPrompt'] ?? ''}' : defaultGroupPrompt,
       appId: '${raw['appId'] ?? ''}',
       qqConfigured: raw['qqConfigured'] == true,
       llmConfigured: raw['llmConfigured'] == true,
     );
   }
 
-  Future<void> saveConfig({required String protocol, required String model, required String baseUrl, required String thinkingLevel, required String appId, required String secret, required String apiKey}) =>
+  Future<void> saveConfig({required String protocol, required String model, required String baseUrl, required String thinkingLevel, String? groupPrompt, required String appId, required String secret, required String apiKey}) =>
       _call<void>('saveConfig', {
         'protocol': protocol, 'model': model, 'baseUrl': baseUrl,
-        'thinkingLevel': thinkingLevel, 'appId': appId, 'secret': secret, 'apiKey': apiKey,
+        'thinkingLevel': thinkingLevel,
+        if (groupPrompt != null) 'groupPrompt': groupPrompt,
+        'appId': appId, 'secret': secret, 'apiKey': apiKey,
       });
 
   Future<List<String>> fetchModels(String baseUrl, {String apiKey = ''}) async => (await _call<List<dynamic>>('fetchModels', {'baseUrl': baseUrl, 'apiKey': apiKey}, const Duration(seconds: 20)))?.whereType<String>().toList() ?? const [];

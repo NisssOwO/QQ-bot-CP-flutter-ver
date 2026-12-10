@@ -415,6 +415,7 @@ class MainActivity : FlutterActivity() {
             "model" to config.getString("model", ""),
             "baseUrl" to config.getString("baseUrl", ""),
             "thinkingLevel" to config.getString("thinkingLevel", "medium"),
+            "groupPrompt" to if (config.contains("groupPrompt")) config.getString("groupPrompt", "") else RuntimeService.DEFAULT_GROUP_PROMPT,
             "appId" to if (credentials.has("qqbotAppId")) credentials.read("qqbotAppId") else "",
             "qqConfigured" to (credentials.has("qqbotAppId") && credentials.has("qqbotSecret")),
             "llmConfigured" to credentials.has("llmApiKey"),
@@ -429,12 +430,15 @@ class MainActivity : FlutterActivity() {
         if (appId.isNotBlank()) credentials.save("qqbotAppId", appId.trim())
         if (secret.isNotBlank()) credentials.save("qqbotSecret", secret)
         if (apiKey.isNotBlank()) credentials.save("llmApiKey", apiKey)
-        getSharedPreferences("public-config", MODE_PRIVATE).edit()
+        val editor = getSharedPreferences("public-config", MODE_PRIVATE).edit()
             .putString("protocol", values["protocol"] as? String ?: "")
             .putString("model", values["model"] as? String ?: "")
             .putString("baseUrl", values["baseUrl"] as? String ?: "")
             .putString("thinkingLevel", values["thinkingLevel"] as? String ?: "medium")
-            .apply()
+        if (values.containsKey("groupPrompt")) {
+            editor.putString("groupPrompt", values["groupPrompt"] as? String ?: "")
+        }
+        editor.apply()
         val configured = credentials.has("qqbotAppId") && credentials.has("qqbotSecret") && credentials.has("llmApiKey")
         getSharedPreferences(RuntimeService.PREFS, MODE_PRIVATE).edit().putBoolean("credentialsConfigured", configured).apply()
         saveConfigHistory(
@@ -950,14 +954,17 @@ class MainActivity : FlutterActivity() {
         val theme = getSharedPreferences("theme", MODE_PRIVATE)
         val role = getSharedPreferences("default-role", MODE_PRIVATE)
         val cards = try { org.json.JSONArray(getSharedPreferences("role-cards", MODE_PRIVATE).getString("items", "[]") ?: "[]") } catch (_: Exception) { org.json.JSONArray() }
-        return JSONObject().put("schemaVersion", 1).put("appVersion", appInfo()["versionName"]).put("publicConfig", JSONObject().put("protocol", config.getString("protocol", "")).put("model", config.getString("model", "")).put("baseUrl", config.getString("baseUrl", "")).put("thinkingLevel", config.getString("thinkingLevel", "medium")).put("updateUrl", config.getString("updateUrl", ""))).put("theme", JSONObject().put("mode", theme.getString("mode", "dark")).put("seedColor", theme.getInt("seedColor", 0xff8290ff.toInt())).put("cardRadius", theme.getFloat("cardRadius", 16f)).put("cardOpacity", theme.getFloat("cardOpacity", 1f)).put("tintedBackground", theme.getBoolean("tintedBackground", false))).put("defaultRole", JSONObject().put("id", role.getString("id", "")).put("name", role.getString("name", "")).put("prompt", role.getString("prompt", ""))).put("roleCards", cards)
+        val groupPromptBackup = if (config.contains("groupPrompt")) config.getString("groupPrompt", "") else RuntimeService.DEFAULT_GROUP_PROMPT
+        return JSONObject().put("schemaVersion", 1).put("appVersion", appInfo()["versionName"]).put("publicConfig", JSONObject().put("protocol", config.getString("protocol", "")).put("model", config.getString("model", "")).put("baseUrl", config.getString("baseUrl", "")).put("thinkingLevel", config.getString("thinkingLevel", "medium")).put("groupPrompt", groupPromptBackup).put("updateUrl", config.getString("updateUrl", ""))).put("theme", JSONObject().put("mode", theme.getString("mode", "dark")).put("seedColor", theme.getInt("seedColor", 0xff8290ff.toInt())).put("cardRadius", theme.getFloat("cardRadius", 16f)).put("cardOpacity", theme.getFloat("cardOpacity", 1f)).put("tintedBackground", theme.getBoolean("tintedBackground", false))).put("defaultRole", JSONObject().put("id", role.getString("id", "")).put("name", role.getString("name", "")).put("prompt", role.getString("prompt", ""))).put("roleCards", cards)
     }
 
     private fun restoreBackup(json: JSONObject) {
         val schema = json.optInt("schemaVersion", 0)
         if (schema == 1) {
             val config = json.optJSONObject("publicConfig") ?: JSONObject()
-            getSharedPreferences("public-config", MODE_PRIVATE).edit().putString("protocol", config.optString("protocol")).putString("model", config.optString("model")).putString("baseUrl", config.optString("baseUrl")).putString("thinkingLevel", config.optString("thinkingLevel", "medium")).putString("updateUrl", config.optString("updateUrl")).apply()
+            val editor = getSharedPreferences("public-config", MODE_PRIVATE).edit().putString("protocol", config.optString("protocol")).putString("model", config.optString("model")).putString("baseUrl", config.optString("baseUrl")).putString("thinkingLevel", config.optString("thinkingLevel", "medium")).putString("updateUrl", config.optString("updateUrl"))
+            if (config.has("groupPrompt")) editor.putString("groupPrompt", config.optString("groupPrompt", ""))
+            editor.apply()
         } else if (json.optInt("version", 0) == 1) {
             // Legacy WebView export: migrate public AI fields and role cards only.
             // AppID, AppSecret and API keys are intentionally ignored.
