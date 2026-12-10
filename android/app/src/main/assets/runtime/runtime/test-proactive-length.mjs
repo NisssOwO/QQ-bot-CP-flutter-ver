@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { clampReplyText } from '../node_modules/@tencent-connect/dsh-qqbot/dist/middleware/proactive-reply.js';
+import { clampReplyText, isPlaceholderProactiveReply } from '../node_modules/@tencent-connect/dsh-qqbot/dist/middleware/proactive-reply.js';
 
 // 「回复最长字数」曾经只用于过滤入站消息，真正生成回复时被硬编码 slice(0,500)，
 // 于是改成多少都不生效。这里守住出站截断这一层。
@@ -29,5 +29,15 @@ assert.equal(clampReplyText(null, 20), '');
 assert.equal(clampReplyText('一'.repeat(900), 0).length, 500);
 assert.equal(clampReplyText('一'.repeat(900), -5).length, 500);
 assert.equal(clampReplyText('一'.repeat(900), Number.NaN).length, 500);
+
+// 6) 纯括号占位标签/旁白必须被拦截，正常带括号的句子放行
+assert.equal(isPlaceholderProactiveReply('（群聊消息）'), true);
+assert.equal(isPlaceholderProactiveReply('(群聊消息)'), true);
+assert.equal(isPlaceholderProactiveReply('[无回复]'), true);
+assert.equal(isPlaceholderProactiveReply('【沉默】'), true);
+assert.equal(isPlaceholderProactiveReply('   '), true);
+assert.equal(isPlaceholderProactiveReply('哈哈（笑）'), false);
+assert.equal(isPlaceholderProactiveReply('（轻笑）制作人也在看这个吗？'), false);
+assert.equal(isPlaceholderProactiveReply('美版资源确实不太好找呢。'), false);
 
 console.log('PASS proactive reply max text length');
